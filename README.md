@@ -1,10 +1,31 @@
 # 👁 Argus
 
-Production multi-agent RAG platform with an automated eval harness. Upload a document corpus
-(PDFs, text files), ask complex multi-hop questions with inline citations, and Argus grades its
-own answers with RAGAS metrics after every query.
+**Live demo (nothing to install): https://argus-five-tau.vercel.app**
 
-## Architecture
+## What is this?
+
+Argus is a question-answering system for *your* documents. Upload PDFs or text files, ask a
+question in plain English, and Argus finds the relevant passages, writes an answer, and cites
+exactly which document (and page) each claim came from — like a research assistant that always
+shows its sources.
+
+What makes it unusual: **it grades its own homework.** After every answer, a second AI acts as a
+judge and scores the answer on three questions — *Was everything it said actually supported by
+the documents? Were the passages it pulled actually relevant? Did it answer the question that was
+asked?* Those scores accumulate on a dashboard, so quality problems surface as data instead of
+going unnoticed. (These metrics — faithfulness, context precision, answer relevancy — come from
+[RAGAS](https://docs.ragas.io), a standard framework for evaluating retrieval-augmented AI.)
+
+**Try it in 2 minutes:** open the [live demo](https://argus-five-tau.vercel.app), upload the
+sample documents from this repo's [`test-corpus/`](test-corpus/) folder on the home page, then go
+to **Ask** and try *"Compare the degradation rates of the Helios-9 and TerraVolt cells"* — the
+answer draws on two different documents and cites both. Check the **Eval Dashboard** afterward to
+see the answer get graded.
+
+Everything runs on free-tier services (Groq for the AI model, HuggingFace for embeddings, Neon
+for the database), so you can run your own copy for $0 — setup steps below.
+
+## Architecture (technical deep-dive from here down)
 
 ```
                                 ┌──────────────────────────────────────────────┐
