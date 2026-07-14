@@ -27,6 +27,23 @@ for the database), so you can run your own copy for $0 — setup steps below.
 
 ## Architecture (technical deep-dive from here down)
 
+At a glance — five agents, plus an ingestion path that fills the vector store:
+
+```mermaid
+flowchart LR
+    D["Documents"] --> I["IngestionAgent<br/>parse · chunk · embed"]
+    I --> PG[("Neon Postgres<br/>+ pgvector")]
+    Q["Question"] --> R["RouterAgent<br/>classify intent"]
+    R --> RT["RetrievalAgent<br/>BM25 + pgvector<br/>→ RRF → cross-encoder rerank"]
+    PG --> RT
+    RT --> S["SynthesisAgent<br/>streamed answer<br/>+ inline citations"]
+    S --> A["Answer to user"]
+    S -. "async, never blocks" .-> E["EvalAgent<br/>RAGAS self-grading"]
+    E --> PG
+```
+
+The ASCII diagram below is the same flow with request/response and model details annotated:
+
 ```
                                 ┌──────────────────────────────────────────────┐
                                 │                 Next.js 15 (Vercel)          │
