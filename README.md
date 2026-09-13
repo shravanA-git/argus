@@ -89,7 +89,7 @@ The ASCII diagram below is the same flow with request/response and model details
 | IngestionAgent | `lib/agents/ingestion.ts` | Parses PDFs/text, chunks at 512 tokens with 64 overlap, detects table blocks (kept intact for TAPAS), embeds via `BAAI/bge-large-en-v1.5`, stores in pgvector. Content-hash cache skips re-embedding on re-upload. |
 | RouterAgent | `lib/agents/router.ts` | Zero-shot intent classification via `facebook/bart-large-mnli` → `factual \| analytical \| comparative \| conversational`, mapped to a retrieval strategy (candidate pool, top-k, table-QA on/off). Heuristic fallback if HF is down. |
 | RetrievalAgent | `lib/agents/retrieval.ts` | Hybrid search: Postgres full-text (`ts_rank_cd` over a GIN index) + pgvector cosine, fused with Reciprocal Rank Fusion (k=60), top-20 reranked by a cross-encoder (`BAAI/bge-reranker-base` — the spec's ms-marco model is no longer served by the HF serverless API; override via `RERANKER_MODEL`), top-5 returned. Table chunks get a `google/tapas-large-finetuned-wtq` pass for analytical/comparative queries. |
-| SynthesisAgent | `lib/agents/synthesis.ts` | Streams a multi-hop answer with inline `[DOC:chunk_id]` citations over SSE. Provider-selectable (`lib/llm.ts`): `claude-fable-5` with server-side `claude-opus-4-8` fallback when `ANTHROPIC_API_KEY` is set, else Groq free tier (`llama-3.3-70b-versatile`) or any OpenAI-compatible endpoint. |
+| SynthesisAgent | `lib/agents/synthesis.ts` | Streams a multi-hop answer with inline `[DOC:chunk_id]` citations over SSE. Provider-selectable (`lib/llm.ts`): `claude-fable-5` with server-side `claude-opus-4-8` fallback when `ANTHROPIC_API_KEY` is set, else Groq free tier (`openai/gpt-oss-120b`) or any OpenAI-compatible endpoint. |
 | EvalAgent | `lib/agents/eval.ts` + `lib/eval/ragas.ts` | Runs async after every query (`waitUntil`, never blocks the stream). RAGAS faithfulness, context_precision, answer_relevancy with the configured LLM as judge (structured JSON outputs). Alerts when rolling 7-day faithfulness < 0.85. |
 
 The router → retrieval hop is composed as a **LangChain LCEL runnable** (`lib/agents/pipeline.ts`,
@@ -114,7 +114,7 @@ The router → retrieval hop is composed as a **LangChain LCEL runnable** (`lib/
    | `DATABASE_URL` | Neon Postgres (pgvector is created by the migration) |
    | `HF_API_KEY` | HuggingFace Inference API (embeddings, reranker, router, TAPAS) — free tier works |
    | `ANTHROPIC_API_KEY` | *(option A, paid)* claude-fable-5 synthesis + judge |
-   | `GROQ_API_KEY` | *(option B, free)* llama-3.3-70b-versatile via Groq free tier |
+   | `GROQ_API_KEY` | *(option B, free)* openai/gpt-oss-120b via Groq free tier |
    | `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_MODEL` | *(option C)* any OpenAI-compatible provider |
 
    Then verify connectivity with real calls:

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { CITATION_MARKER_SOURCE } from "@/lib/citation-marker";
 import { readSSE } from "@/lib/client-sse";
 
 interface CitationInfo {
@@ -21,12 +22,14 @@ interface ChatMessage {
 
 /** Render answer text with [DOC:chunk_id] markers as citation pills. */
 function AnswerText({ text, citations }: { text: string; citations: CitationInfo[] }) {
-  const parts = text.split(/(\[DOC:[^\]\s]+\])/g);
+  // split() with a capture group interleaves the chunk ids; wrap the whole
+  // marker in an outer group so the full marker text lands in `parts` instead.
+  const parts = text.split(new RegExp(`(${CITATION_MARKER_SOURCE.replace("(chk_", "(?:chk_")})`, "g"));
   let pillCount = 0;
   return (
     <>
       {parts.map((part, i) => {
-        const match = part.match(/^\[DOC:([^\]\s]+)\]$/);
+        const match = part.match(new RegExp(`^${CITATION_MARKER_SOURCE}$`));
         if (match) {
           pillCount += 1;
           const cite = citations.find((c) => c.chunk_id === match[1]);

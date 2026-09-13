@@ -17,7 +17,15 @@ interface CompatConfig {
 }
 
 const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-const GROQ_DEFAULT_MODEL = "llama-3.3-70b-versatile";
+// llama-3.3-70b-versatile was retired by Groq; gpt-oss-120b is its strongest
+// remaining general model on the free tier.
+const GROQ_DEFAULT_MODEL = "openai/gpt-oss-120b";
+
+/** gpt-oss spends max_tokens on hidden reasoning first; keep it short so the
+ *  answer itself is not starved. Other models reject the parameter. */
+function reasoningParams(model: string): { reasoning_effort?: "low" } {
+  return model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {};
+}
 
 export function getProvider(): LLMProvider {
   if (process.env.ANTHROPIC_API_KEY) return "anthropic";
@@ -145,6 +153,7 @@ async function streamCompat(opts: StreamLLMOptions): Promise<StreamLLMResult> {
     body: JSON.stringify({
       model: cfg.model,
       max_tokens: opts.maxTokens,
+      ...reasoningParams(cfg.model),
       stream: true,
       messages: [
         { role: "system", content: opts.system },
@@ -238,8 +247,17 @@ async function jsonAnthropic<T>(prompt: string, schema: JsonSchemaSpec): Promise
   }
 }
 
+// Judge calls fire three at a time right after synthesis. Groq's free-tier
+// tokens-per-minute limit is per model, so on Groq they run on gpt-oss-20b to
+// avoid 429s against the synthesis model's budget. Override: LLM_JUDGE_MODEL.
+function judgeModel(cfg: CompatConfig): string {
+  if (process.env.LLM_JUDGE_MODEL) return process.env.LLM_JUDGE_MODEL;
+  return cfg.baseUrl === GROQ_BASE_URL && !process.env.LLM_MODEL ? "openai/gpt-oss-20b" : cfg.model;
+}
+
 async function jsonCompat<T>(prompt: string, schema: JsonSchemaSpec): Promise<T | null> {
   const cfg = compatConfig();
+  const model = judgeModel(cfg);
   const res = await fetchWithRetry(`${cfg.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
@@ -247,8 +265,9 @@ async function jsonCompat<T>(prompt: string, schema: JsonSchemaSpec): Promise<T 
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: cfg.model,
+      model,
       max_tokens: 2048,
+      ...reasoningParams(model),
       response_format: { type: "json_object" },
       messages: [
         {

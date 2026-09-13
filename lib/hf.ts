@@ -210,11 +210,13 @@ export async function classifyIntent(question: string): Promise<QueryIntent> {
   const { mock } = getEnv();
   if (mock) return heuristicIntent(question);
   try {
-    const res = await hfPost<HFZeroShotResponse>(ROUTER_MODEL, {
+    const res = await hfPost<HFZeroShotResponse | HFClassificationLabel[]>(ROUTER_MODEL, {
       inputs: question,
       parameters: { candidate_labels: INTENTS },
     });
-    const top = res.labels[0];
+    // hf-inference now returns [{label, score}] sorted by score; the legacy
+    // pipeline shape was {labels, scores}. Accept both.
+    const top = Array.isArray(res) ? res[0]?.label : res.labels?.[0];
     if (top && (INTENTS as string[]).includes(top)) return top as QueryIntent;
     return heuristicIntent(question);
   } catch (err) {

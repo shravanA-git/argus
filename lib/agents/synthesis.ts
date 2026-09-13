@@ -3,13 +3,14 @@
 // provider abstraction: claude-fable-5 when an Anthropic key is configured,
 // otherwise a free OpenAI-compatible provider (Groq by default).
 
+import { citationMarkerRegex } from "@/lib/citation-marker";
 import { streamLLM } from "@/lib/llm";
 import type { Citation, RetrievalResult } from "@/lib/types";
 
 const SYSTEM_PROMPT = `You are Argus, a retrieval-augmented research assistant. Answer the user's question using ONLY the provided context chunks.
 
 Rules:
-- Cite every claim inline with the chunk id in the exact form [DOC:chunk_id] immediately after the sentence it supports.
+- Cite every claim inline with the chunk id in the exact form [DOC:chunk_id] immediately after the sentence it supports, e.g. "Revenue rose 8% [DOC:chk_1a2b3c]." Always include the DOC: prefix and square brackets.
 - For multi-hop questions, connect evidence across chunks explicitly.
 - If the context does not contain the answer, say so plainly — never invent facts.
 - Be concise: lead with the answer, then supporting detail.`;
@@ -38,7 +39,7 @@ function buildUserMessage(result: RetrievalResult): string {
 
 export function extractCitations(answer: string, result: RetrievalResult): Citation[] {
   const cited = new Set<string>();
-  for (const match of answer.matchAll(/\[DOC:([^\]\s]+)\]/g)) {
+  for (const match of answer.matchAll(citationMarkerRegex())) {
     const id = match[1];
     if (id) cited.add(id);
   }
